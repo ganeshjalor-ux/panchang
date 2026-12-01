@@ -1,0 +1,120 @@
+package com.aplite.panchang;
+
+import android.Manifest;
+import android.app.Activity;
+import android.content.Context;
+import android.content.pm.PackageManager;
+import android.location.Location;
+import android.location.LocationListener;
+import android.location.LocationManager;
+import android.os.Bundle;
+import android.os.Looper;
+import android.webkit.JavascriptInterface;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+
+public class MainActivity extends Activity {
+
+    private static final int REQ_LOC = 7;
+    private WebView web;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        web = new WebView(this);
+        setContentView(web);
+
+        WebSettings s = web.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        s.setAllowFileAccess(true);
+
+        web.setWebViewClient(new WebViewClient());
+        web.addJavascriptInterface(new Bridge(), "AndroidLoc");
+        web.loadUrl("file:///android_asset/index.html");
+    }
+
+    /** Called from the page: window.AndroidLoc.request() */
+    class Bridge {
+        @JavascriptInterface
+        public void request() {
+            runOnUiThread(MainActivity.this::startLocation);
+        }
+    }
+
+    private boolean hasPermission() {
+        return checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                || checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    private void startLocation() {
+        if (!hasPermission()) {
+            requestPermissions(new String[]{
+                    Manifest.permission.ACCESS_FINE_LOCATION,
+                    Manifest.permission.ACCESS_COARSE_LOCATION}, REQ_LOC);
+            return;
+        }
+        try {
+            LocationManager lm = (LocationManager) getSystemService(Context.LOCATION_SERVICE);
+            Location best = null;
+            for (String p : lm.getProviders(true)) {
+                Location l = lm.getLastKnownLocation(p);
+                if (l != null && (best == null || l.getTime() > best.getTime())) best = l;
+            }
+            if (best != null && System.currentTimeMillis() - best.getTime() < 6L * 3600 * 1000) {
+                send(best);
+                return;
+            }
+            String provider = lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER)
+                    ? LocationManager.NETWORK_PROVIDER
+                    : (lm.isProviderEnabled(LocationManager.GPS_PROVIDER) ? LocationManager.GPS_PROVIDER : null);
+            if (provider == null) {
+                if (best != null) send(best); else error("off");
+                return;
+            }
+            final Location fallback = best;
+            final LocationListener listener = new LocationListener() {
+                @Override public void onLocationChanged(Location l) {
+                    lm.removeUpdates(this);
+                    send(l);
+                }
+                @Override public void onStatusChanged(String p, int st, Bundle b) { }
+                @Override public void onProviderEnabled(String p) { }
+                @Override public void onProviderDisabled(String p) { }
+            };
+            lm.requestLocationUpdates(provider, 0, 0, listener, Looper.getMainLooper());
+            web.postDelayed(() -> {
+                lm.removeUpdates(listener);
+                if (fallback != null) send(fallback);
+            }, 15000);
+        } catch (SecurityException e) {
+            error("permission");
+        } catch (Exception e) {
+            error("off");
+        }
+    }
+
+    private void send(Location l) {
+        web.evaluateJavascript("window.onNativeLoc && onNativeLoc(" + l.getLatitude() + "," + l.getLongitude() + ")", null);
+    }
+
+    private void error(String why) {
+        web.evaluateJavascript("window.onNativeLocErr && onNativeLocErr('" + why + "')", null);
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int code, String[] perms, int[] results) {
+        super.onRequestPermissionsResult(code, perms, results);
+        if (code == REQ_LOC) {
+            if (hasPermission()) startLocation(); else error("permission");
+        }
+    }
+
+    @Override
+    public void onBackPressed() {
+        web.evaluateJavascript("window.onBack ? onBack() : false", v -> {
+            if (!"true".equals(v)) MainActivity.super.onBackPressed();
+        });
+    }
+}

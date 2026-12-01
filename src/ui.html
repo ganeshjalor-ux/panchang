@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Panchang Calendar</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, clean, premium phone calendar — like the reference the user shared
+   IDEA: an iOS-style calendar app that quietly knows the panchang
+   PICTURE: white rounded cards, black pill for the chosen day, a soft sky card with the real moon phase over hills
+   COLOUR+TYPE: light grey ground, white cards, black ink, small coloured markers; Outfit throughout
+   LAYOUT: year card → month grid → moon card → panchang tiles → choghadiya; floating gradient bar at bottom */
+:root{color-scheme:light dark;
+--bg:light-dark(#efeff1,#000);--card:light-dark(#fff,#1c1c1e);--ink:light-dark(#111,#f2f2f4);--mute:light-dark(#8e8e93,#8e8e98);
+--soft:light-dark(#f2f2f4,#2c2c2e);--line:light-dark(#ececee,#2c2c2e);--red:light-dark(#e5484d,#ff6369);
+--fest:#f08a24;--ek:#3b82f6;--gr:light-dark(#1f2937,#d1d5db);--vin:#8b5cf6;--viv:#e11d74;--gri:#0e7490;--pan:#14a37f;
+--good:light-dark(#15803d,#4ade80);--bad:light-dark(#dc2626,#f87171);--neu:light-dark(#a16207,#facc15);
+--selbg:light-dark(#111,#f2f2f4);--selfg:light-dark(#fff,#111);--heroink:light-dark(#16202a,#eef2f8);--sky1:light-dark(#b9cde0,#1b2a44);--sky2:light-dark(#e9dcc9,#3a3050);--hill1:light-dark(#8fa5a8,#26324a);--hill2:light-dark(#5f7a78,#18213a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Outfit,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+.app{max-width:1060px;margin:0 auto;padding:12px 10px 28px;display:grid;gap:10px}
+@media(min-width:900px){.app{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start;padding-top:28px}.col{display:grid;gap:10px}}
+.col{display:grid;gap:10px}
+.card{background:var(--card);border-radius:30px;padding:20px}
+.head{padding:22px 22px 14px}
+.yr{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+h1{font:700 clamp(40px,10vw,52px)/1 Outfit,sans-serif;margin:0;letter-spacing:-.02em}
+.mo{color:var(--mute);font-size:17px;margin-top:4px}
+.samvat{color:var(--mute);font-size:13px}
+.round{width:48px;height:48px;border-radius:50%;border:0;background:var(--soft);color:var(--ink);font:500 20px Outfit,sans-serif;cursor:pointer;display:grid;place-items:center;flex:none}
+button:focus-visible{outline:3px solid var(--ek);outline-offset:2px}
+.wk,.grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));text-align:center}
+.wk{margin-top:22px;font-size:14px;font-weight:500}
+.wk span:last-child{color:var(--red)}
+.gridcard{padding:16px 10px 12px;overflow:hidden;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+#grid{will-change:transform}
+.hint{text-align:center;font-size:12px;color:var(--mute);margin-top:6px}
+.c{border:0;background:none;color:inherit;font:inherit;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;padding:9px 0 8px;border-radius:999px;margin:2px 3px;min-height:76px}
+.c .n{font-size:19px;font-weight:500;line-height:1.1}
+.c .t{font-size:10.5px;color:var(--mute);line-height:1.1;white-space:nowrap;display:flex;align-items:center;gap:3px}
+.mi{width:9px;height:9px;flex:none}.mi .md{fill:light-dark(#d9d9de,#48484e)}.mi .ml{fill:light-dark(#f0b43c,#ffd36b)}.c.sel .mi .md{fill:light-dark(#555,#bbb)}
+.c .ic{display:flex;justify-content:center;height:16px;margin-top:2px}
+.c .ic i{width:15px;height:15px;border-radius:50%;margin:0 -2px;border:1.5px solid var(--card);display:grid;place-items:center}
+.c .ic svg{width:8px;height:8px}
+.c.sun .n{color:var(--red)}
+.c.today .n{font-weight:700;color:var(--ek)}
+.c.sel{background:var(--selbg);color:var(--selfg)}.c.sel .n{color:inherit}.c.sel .t{color:inherit;opacity:.65}.c.sel .ic i{border-color:var(--selbg)}
+.c.out{visibility:hidden}
+.f{background:var(--fest)}.w{background:var(--viv)}.h{background:var(--gri)}.e{background:var(--ek)}.g{background:var(--gr)}.v{background:var(--vin)}.p{background:var(--pan)}
+.hero{position:relative;overflow:hidden;border-radius:30px;min-height:190px;padding:20px 22px;color:var(--heroink);background:linear-gradient(160deg,var(--sky1),var(--sky2))}
+.hero svg.scene{position:absolute;inset:0;width:100%;height:100%}
+.hero .tx{position:relative;max-width:62%}
+.hero .lab{font-size:14px;opacity:.75}
+.hero .big{font:600 clamp(26px,6.4vw,34px)/1.05 Outfit,sans-serif;margin:6px 0 4px;letter-spacing:-.01em}
+.hero .till{font-size:15px;opacity:.85}.hero .lit{font-size:13px;opacity:.7;margin-top:2px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;position:relative}
+.chip{font-size:12px;font-weight:600;border-radius:999px;padding:3px 10px;background:rgba(255,255,255,.7);color:#1a1a1a}
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.tile{background:var(--soft);border-radius:20px;padding:12px 14px}
+.tile .tk{font-size:12px;color:var(--mute)}
+.tile .tv{font-size:16px;font-weight:600;line-height:1.25}
+.tile .ts{font-size:12px;color:var(--mute)}
+.tile.wide{grid-column:1/-1}
+.tile.tbad .tv{color:var(--bad)}.tile.tgood .tv{color:var(--good)}
+h2{font:600 19px/1.2 Outfit,sans-serif;margin:0 0 12px}
+.warn{display:grid;gap:8px}
+.wi{display:flex;gap:12px;align-items:flex-start;background:var(--soft);border-radius:20px;padding:12px 14px}
+.wi i{width:28px;height:28px;border-radius:50%;flex:none;display:grid;place-items:center}
+.wi i svg{width:13px;height:13px}
+.wi b{display:block;font-weight:600}.wi span{font-size:14px;color:var(--mute)}
+.seg{display:flex;background:var(--soft);border-radius:999px;padding:4px;margin-bottom:8px}
+.seg button{flex:1;border:0;background:none;font:500 15px Outfit,sans-serif;color:var(--mute);min-height:40px;border-radius:999px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--card);color:var(--ink);box-shadow:0 1px 4px rgba(0,0,0,.12)}
+.ch{display:flex;align-items:center;gap:12px;padding:11px 4px;border-bottom:1px solid var(--line)}
+.ch:last-child{border-bottom:0}
+.ch .dot{width:10px;height:10px;border-radius:50%;flex:none}
+.ch .nm{font-weight:600}.ch .q{font-size:13px;color:var(--mute)}
+.ch .tm{margin-left:auto;font-size:14px;white-space:nowrap;text-align:right}
+.ch.now{background:var(--soft);border-radius:16px;padding-inline:10px;border-bottom-color:transparent}
+.now-tag{display:block;font-size:11px;font-weight:600;color:var(--good)}
+.dg{background:var(--good)}.db{background:var(--bad)}.dn{background:var(--neu)}
+.list{list-style:none;margin:0;padding:0}
+.list li{display:flex;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.list li:last-child{border-bottom:0}
+.list .d{width:44px;height:44px;border-radius:14px;background:var(--soft);display:grid;place-items:center;flex:none;font-weight:600;line-height:1}
+.list .d small{display:block;font-size:10px;color:var(--mute);font-weight:500}
+.list .x{font-size:15px}.list .x span{display:block;font-size:13px;color:var(--mute)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:var(--mute);padding:4px 10px 0}
+.legend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}
+.mrow{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 14px}.mrow span{min-width:40px;height:40px;border-radius:12px;display:grid;place-items:center;font-weight:600;background:var(--soft);cursor:pointer}.mrow span.on{background:var(--selbg);color:var(--selfg)}.mh{font-size:14px;font-weight:600;display:flex;align-items:center;gap:8px}.mh i{width:18px;height:18px;border-radius:50%;display:grid;place-items:center}.mh i svg{width:10px;height:10px}.none{font-size:14px;color:var(--mute);margin:4px 0 14px}
+.shade{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:9}
+.sheet{position:fixed;left:50%;bottom:0;transform:translateX(-50%);width:min(520px,100%);max-height:85vh;overflow:auto;background:var(--card);border-radius:28px 28px 0 0;padding:20px 18px 28px;z-index:10;box-shadow:0 -10px 40px rgba(0,0,0,.2)}
+.sh-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.sh-lab{font-size:13px;color:var(--mute);margin:16px 4px 8px}
+.opt{width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;border:0;background:var(--soft);color:var(--ink);border-radius:18px;padding:12px 16px;margin-bottom:6px;font:16px Outfit,sans-serif;text-align:left;cursor:pointer;min-height:52px}
+.opt small{display:block;font-size:13px;color:var(--mute)}
+.opt .tick{width:22px;height:22px;border-radius:50%;border:2px solid var(--line);flex:none}
+.opt.on .tick{border:7px solid var(--selbg)}
+#q{width:100%;font:16px Outfit,sans-serif;padding:12px 16px;border-radius:16px;border:1px solid var(--line);background:var(--card);color:var(--ink);margin-bottom:8px}
+.note{font-size:12px;color:var(--mute);padding:0 12px}
+.bar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);width:min(440px,calc(100% - 20px));display:flex;align-items:center;justify-content:space-between;padding:10px;border-radius:999px;background:linear-gradient(100deg,light-dark(#b8cde8,#24324d),light-dark(#e9e3d0,#3d3626));box-shadow:0 8px 30px rgba(0,0,0,.15);z-index:5}
+.bar .round{background:rgba(255,255,255,.65);color:#222}
+.bar .mid{border:0;background:none;font:500 16px Outfit,sans-serif;color:light-dark(#333,#eee);min-height:48px;padding:0 18px;cursor:pointer}
+@media(prefers-reduced-motion:no-preference){.hero .tx,.tiles{animation:fade .35s ease}@keyframes fade{from{opacity:0;transform:translateY(4px)}}}
+@media(max-width:380px){.c .t{font-size:9.5px}.c{margin:2px 1px}}
+</style>
+</head>
+<body>
+<main class="app">
+  <div class="col">
+    <section class="card head">
+      <div class="yr">
+        <div><h1 id="yr">2026</h1><div class="mo" id="mo">…</div><div class="samvat" id="sv"></div></div>
+        <div style="display:flex;gap:8px">
+        <button class="round" id="gear" aria-label="Settings" title="Settings">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+        </button>
+        <button class="round" id="today" aria-label="Aaj par jaayein" title="Aaj">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/><circle cx="12" cy="15.5" r="1.6" fill="currentColor"/></svg>
+        </button>
+        </div>
+      </div>
+      <div class="wk"><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span></div>
+    </section>
+    <section class="card gridcard">
+      <div class="grid" id="grid"></div>
+      <div class="legend"><span><i class="f"></i>Tyohar</span><span><i class="w"></i>Vivah</span><span><i class="h"></i>Griha Pravesh</span><span><i class="e"></i>Ekadashi</span><span><i class="g"></i>Grahan</span><span><i class="v"></i>Vinchhudo</span><span><i class="p"></i>Panchak</span></div>
+    </section>
+    <section class="hero" id="hero"></section>
+  </div>
+  <div class="col">
+    <section class="card"><div class="tiles" id="tiles"></div></section>
+    <section class="card"><h2>Shubh muhurat</h2><div class="warn" id="mday"></div></section>
+    <section class="card"><h2>Is mahine ke muhurat</h2><div id="mmon"></div></section>
+    <section class="card" id="warncard"><h2>Dhyan rakhein</h2><div class="warn" id="warn"></div></section>
+    <section class="card">
+      <h2>Choghadiya</h2>
+      <div class="seg" id="seg"><button data-t="day" aria-pressed="true">Din</button><button data-t="night" aria-pressed="false">Raat</button></div>
+      <div id="chog"></div>
+    </section>
+    <section class="card"><h2>Is mahine</h2><ul class="list" id="flist"></ul></section>
+    <section class="card"><h2>Ashubh samay</h2><ul class="list" id="alist"></ul></section>
+    <p class="note">Demo: Drik Ganit (Lahiri ayanamsa), chune hue shahar ke suryoday ke hisaab se calculate. Tyohar ki date ek baar local panchang se milaa lein.</p>
+  </div>
+</main>
+<div class="shade" id="shade" hidden></div>
+<section class="sheet" id="sheet" hidden aria-label="Settings">
+  <div class="sh-top"><h2 style="margin:0">Settings</h2><button class="round" id="close" aria-label="Band karein">✕</button></div>
+  <div class="sh-lab">Location</div>
+  <button class="opt" id="auto"><span><b>Automatic (GPS)</b><small id="autoinfo">Phone ki location se</small></span><i class="tick"></i></button>
+  <div class="sh-lab">Ya shahar chunein</div>
+  <input id="q" type="search" placeholder="Shahar dhundhein" autocomplete="off">
+  <div id="clist"></div>
+</section>
+<script>/*ASTRO*/</script>
+<script>/*CORE*/</script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const MN = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+const CLS = {Amrit:'dg',Shubh:'dg',Labh:'dg',Char:'dn',Rog:'db',Kaal:'db',Udveg:'db'};
+const MEAN = {Amrit:'Sabse shubh',Shubh:'Shubh kaam, shaadi',Labh:'Vyapar, naya kaam',Char:'Yatra, chalne wale kaam',Rog:'Avoid karein',Kaal:'Avoid karein',Udveg:'Avoid karein'};
+const ICON = {
+  f: '<svg viewBox="0 0 10 10"><path d="M5 1C6.5 3 7 4.3 7 5.5a2 2 0 0 1-4 0C3 4.3 3.5 3 5 1z" fill="#fff"/></svg>',
+  e: '<svg viewBox="0 0 10 10"><path d="M5 .8l1.2 2.6 2.8.3-2.1 1.9.6 2.8L5 7 2.5 8.4l.6-2.8L1 3.7l2.8-.3z" fill="#fff"/></svg>',
+  g: '<svg viewBox="0 0 10 10"><circle cx="5" cy="5" r="3.6" fill="none" stroke="#fff" stroke-width="1.3"/><path d="M5 1.4a3.6 3.6 0 0 1 0 7.2z" fill="#fff"/></svg>',
+  v: '<svg viewBox="0 0 10 10"><path d="M2 2v4a3 3 0 0 0 6 0V5M6.5 6.5L8 5l1.5 1.5" fill="none" stroke="#fff" stroke-width="1.4" stroke-linecap="round"/></svg>',
+  w: '<svg viewBox="0 0 10 10"><circle cx="4" cy="5" r="2.3" fill="none" stroke="#fff" stroke-width="1.2"/><circle cx="6.2" cy="5" r="2.3" fill="none" stroke="#fff" stroke-width="1.2"/></svg>',
+  h: '<svg viewBox="0 0 10 10"><path d="M1.5 5L5 2l3.5 3v3.3H6V6.4H4v1.9H1.5z" fill="#fff"/></svg>',
+  p: '<svg viewBox="0 0 10 10"><text x="5" y="7.6" font-size="7.5" font-weight="700" text-anchor="middle" fill="#fff" font-family="Outfit,sans-serif">5</text></svg>',
+};
+const ist = () => { const t = new Date(Date.now() + 330 * 6e4); return [t.getUTCFullYear(), t.getUTCMonth(), t.getUTCDate()]; };
+const TODAY = ist();
+const CL = [['Jalore',25.3445,72.6156],['Jodhpur',26.2389,73.0243],['Barmer',25.7521,71.3967],['Pali',25.7711,73.3234],['Sirohi',24.8852,72.8625],['Bhinmal',25.0027,72.2681],['Sanchore',24.7553,71.7722],['Balotra',25.8325,72.2400],['Jaipur',26.9124,75.7873],['Udaipur',24.5854,73.7125],['Bikaner',28.0229,73.3119],['Ajmer',26.4499,74.6399],['Ahmedabad',23.0225,72.5714],['Surat',21.1702,72.8311],['Mumbai',19.0760,72.8777],['Pune',18.5204,73.8567],['Delhi',28.6139,77.2090],['Bengaluru',12.9716,77.5946],['Chennai',13.0827,80.2707],['Hyderabad',17.3850,78.4867],['Kolkata',22.5726,88.3639],['Vijayawada',16.5062,80.6480],['Anakapalle',17.6913,83.0039],['Visakhapatnam',17.6868,83.2185],['Guntur',16.3067,80.4365],['Rajahmundry',17.0005,81.8040],['Kakinada',16.9891,82.2475],['Nellore',14.4426,79.9865],['Tirupati',13.6288,79.4192],['Kurnool',15.8281,78.0373]].map(([n, la, lo]) => ({name: n, lat: la, lon: lo}));
+const near = (la, lo) => { let b = null, bd = 1e9; for (const c of CL) { const d = (c.lat - la) ** 2 + ((c.lon - lo) * Math.cos(la * Math.PI / 180)) ** 2; if (d < bd) { bd = d; b = c; } } return Math.sqrt(bd) * 111 < 40 ? b.name : 'Aapki location'; };
+const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (_) { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} } };
+let MODE = store.get('pc-mode') || 'auto', LOCN = store.get('pc-loc') || CL[0], gpsMsg = 'Phone ki location se';
+P.setLoc(LOCN);
+let [Y, M, D] = TODAY, sel = D, tab = 'day', MD = null;
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const short = r => r.ti === 14 ? 'Purnima' : r.ti === 29 ? 'Amavas' : (r.ti < 15 ? 'Shu ' : 'Kri ') + ((r.ti % 15) + 1);
+const dayOf = dt => +P.fmtD(dt).split(' ')[0];
+
+function moonPath(e, r) {
+  const k = Math.cos(e * Math.PI / 180), rx = Math.abs(k * r).toFixed(2);
+  return e < 180 ? `M0,-${r}A${r},${r} 0 0 1 0,${r}A${rx},${r} 0 0 ${e < 90 ? 0 : 1} 0,-${r}`
+                 : `M0,-${r}A${r},${r} 0 0 0 0,${r}A${rx},${r} 0 0 ${e > 270 ? 1 : 0} 0,-${r}`;
+}
+
+function render() {
+  MD = P.month(Y, M);
+  const first = (new Date(Date.UTC(Y, M, 1)).getUTCDay() + 6) % 7;
+  $('yr').textContent = Y;
+  $('mo').textContent = MN[M];
+  $('sv').textContent = [...new Set(MD.days.map(r => P.MONTH[r.pm]))].join(' – ') + ' · Vikram Samvat ' + MD.days[14].vs;
+  let h = '';
+  for (let i = 0; i < first; i++) h += '<span class="c out"></span>';
+  h += MD.days.map(r => {
+    const fs = MD.fest[r.d] || [], ks = [];
+    if (fs.some(f => f.k === 'f')) ks.push('f');
+    if (r.viv.length) ks.push('w');
+    if (r.gri.length) ks.push('h');
+    if (fs.some(f => f.k === 'e')) ks.push('e');
+    if (fs.some(f => f.k === 'g')) ks.push('g');
+    if (r.fl.vin) ks.push('v');
+    if (r.fl.pan) ks.push('p');
+    const cls = ['c', r.wd === 0 && 'sun', r.d === sel && 'sel', (Y === TODAY[0] && M === TODAY[1] && r.d === TODAY[2]) && 'today'].filter(Boolean).join(' ');
+    const names = fs.filter(f => f.k !== 's').map(f => f.s).join(', ');
+    return `<button class="${cls}" data-d="${r.d}" aria-label="${r.d} ${MN[M]}, ${esc(short(r))}${names ? ', ' + esc(names) : ''}"><span class="n">${r.d}</span><span class="t"><svg class="mi" viewBox="-8 -8 16 16" aria-hidden="true"><circle r="7" class="md"/><path d="${moonPath(P.elong(r.sr), 7)}" class="ml"/></svg>${short(r)}</span><span class="ic">${ks.slice(0, 4).map(k => `<i class="${k}">${ICON[k]}</i>`).join('')}</span></button>`;
+  }).join('');
+  $('grid').innerHTML = h;
+
+  const fl = Object.entries(MD.fest).flatMap(([d, a]) => a.filter(f => f.k !== 's').map(f => [d, f]));
+  $('flist').innerHTML = fl.length ? fl.map(([d, f]) => `<li><span class="d">${d}<small>${MN[M].slice(0, 3)}</small></span><span class="x">${esc(f.s)}</span></li>`).join('') : '<li>Koi bada tyohar nahi</li>';
+
+  const runs = [];
+  for (const k of ['vin', 'pan']) { let on = false; for (const r of MD.days) { if (r.fl[k] && !on) { const x = P.detail(Y, M, r.d)[k]; if (x) runs.push([k, x]); } on = r.fl[k]; } }
+  runs.sort((a, b) => a[1].s - b[1].s);
+  const rng = p => `${p.s ? P.fmtD(p.s) + ', ' + P.fmt(p.s) : '…'} se ${p.e ? P.fmtD(p.e) + ', ' + P.fmt(p.e) : '…'} tak`;
+  const items = MD.ecl.filter(g => g.vis).map(g => `<li><span class="d">${dayOf(g.pk)}<small>${MN[M].slice(0, 3)}</small></span><span class="x">${g.type} Grahan<span>${P.fmt(g.s)} – ${P.fmt(g.e)} · Sutak ${P.fmt(g.sutak)} se</span></span></li>`)
+    .concat(runs.map(([k, x]) => `<li><span class="d">${x.s ? dayOf(x.s) : '…'}<small>${x.s ? P.fmtD(x.s).split(' ')[1] : ''}</small></span><span class="x">${k === 'vin' ? 'Vinchhudo' : 'Panchak'}<span>${rng(x)}</span></span></li>`));
+  $('alist').innerHTML = items.join('') || '<li>Koi nahi</li>';
+  const mm = (k, ic, lab, key) => { const ds = MD.days.filter(r => r[key].length); return `<div class="mh"><i class="${ic}">${ICON[ic]}</i>${lab}</div>` + (ds.length ? `<div class="mrow">${ds.map(r => `<span data-d="${r.d}" class="${r.d === sel ? 'on' : ''}">${r.d}</span>`).join('')}</div>` : `<div class="none">Is mahine nahi${MD.days[0] ? ' · ' + (P.dayBlock(MD.days[Math.min(14, MD.days.length - 1)], k) || '') : ''}</div>`); };
+  $('mmon').innerHTML = mm('vivah', 'w', 'Vivah', 'viv') + mm('griha', 'h', 'Griha Pravesh', 'gri');
+  detail();
+}
+
+function tm(dt) {
+  const t = new Date(+dt + 330 * 6e4), same = t.getUTCDate() === sel && t.getUTCMonth() === M;
+  return P.fmt(dt) + (same ? '' : ', ' + P.fmtD(dt));
+}
+
+function detail() {
+  const x = P.detail(Y, M, sel), fs = (MD.fest[sel] || []).filter(f => f.k !== 's');
+  const isToday = Y === TODAY[0] && M === TODAY[1] && sel === TODAY[2];
+  const e = P.elong(x.sr);
+  $('hero').innerHTML = `
+    <svg class="scene" viewBox="0 0 400 200" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
+      <defs><radialGradient id="glow"><stop offset="0" stop-color="#fff" stop-opacity=".75"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+      <linearGradient id="mn" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fffdf5"/><stop offset="1" stop-color="#e9e2cf"/></linearGradient></defs>
+      <circle cx="318" cy="100" r="78" fill="url(#glow)"/>
+      <g transform="translate(318 100)"><circle r="44" fill="#3c4a63" fill-opacity=".55"/><circle r="44" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="1.5"/><path d="${moonPath(e, 44)}" fill="url(#mn)"/></g>
+      <path d="M0 160 C60 130 110 150 160 138 S260 112 310 134 S380 128 400 120 V200 H0Z" fill="var(--hill1)" opacity=".75"/>
+      <path d="M0 185 C70 160 130 178 200 166 S320 150 400 170 V200 H0Z" fill="var(--hill2)"/>
+    </svg>
+    <div class="tx">
+      <div class="lab">${isToday ? 'Aaj' : sel + ' ' + MN[M]} · ${x.vaar}</div>
+      <div class="big">${x.paksha} ${esc(x.tithi)}</div>
+      <div class="till">${tm(x.tEnd)} tak</div>
+      <div class="lit">Chand ${Math.round((1 - Math.cos(e * Math.PI / 180)) * 50)}% roshan</div>
+    </div>
+    <div class="chips">${fs.map(f => `<span class="chip">${esc(f.s)}</span>`).join('')}</div>`;
+
+  $('tiles').innerHTML = [
+    ['Hindu mahina', x.monthName + (x.adhik ? ' (Adhik)' : ''), 'Rajasthani · Andhra mein ' + x.amName],
+    ['Samvat', 'Vikram ' + x.vs, ''],
+    ['Nakshatra', x.nak, tm(x.nEnd) + ' tak'],
+    ['Yoga', x.yoga, tm(x.yEnd) + ' tak'],
+    ['Karana', x.kar, tm(x.kEnd) + ' tak'],
+    ['Chand rashi', x.moonRashi, 'Surya ' + x.sunRashi + ' mein'],
+    ['Suryoday', P.fmt(x.sr), ''],
+    ['Suryast', P.fmt(x.ss), ''],
+    ['Rahu Kaal', P.fmt(x.rahu[0]) + ' – ' + P.fmt(x.rahu[1]), '', 'tbad wide'],
+    ['Abhijit muhurat', x.abhijit ? P.fmt(x.abhijit[0]) + ' – ' + P.fmt(x.abhijit[1]) : 'Budhvar ko nahi', '', 'tgood wide'],
+  ].map(([k, v, s, c]) => `<div class="tile ${c || ''}"><div class="tk">${k}</div><div class="tv">${esc(v)}</div>${s ? `<div class="ts">${esc(s)}</div>` : ''}</div>`).join('');
+
+  const w = [], rng = p => `${p.s ? tm(p.s) : '…'} se ${p.e ? tm(p.e) : '…'} tak`;
+  for (const g of MD.ecl) if (dayOf(g.pk) === sel)
+    w.push(`<div class="wi"><i class="g">${ICON.g}</i><div><b>${g.type} Grahan · ${g.kind}</b><span>${g.vis ? `Sparsh ${P.fmt(g.s)} · Madhya ${P.fmt(g.pk)} · Moksh ${P.fmt(g.e)}<br>Sutak ${P.fmt(g.sutak)} se` : P.LOC.name + ' mein nahi dikhega, Sutak nahi'}</span></div></div>`);
+  if (x.vin) w.push(`<div class="wi"><i class="v">${ICON.v}</i><div><b>Vinchhudo</b><span>Chand Vrishchika mein · ${rng(x.vin)}</span></div></div>`);
+  if (x.pan) w.push(`<div class="wi"><i class="p">${ICON.p}</i><div><b>Panchak</b><span>Chand Kumbha–Meena mein · ${rng(x.pan)}</span></div></div>`);
+  $('warn').innerHTML = w.join('');
+  const r = MD.days[sel - 1], mu = [];
+  for (const [k, key, ic, lab] of [['vivah', 'viv', 'w', 'Vivah'], ['griha', 'gri', 'h', 'Griha Pravesh']]) {
+    const list = r[key];
+    if (list.length) mu.push(`<div class="wi"><i class="${ic}">${ICON[ic]}</i><div><b>${lab} muhurat</b><span>${list.map(x => `${tm(x.s)} – ${tm(x.e)}<br>${x.nak} · ${x.pk} ${x.ti}`).join('<br>')}</span></div></div>`);
+    else { const why = P.dayBlock(r, k); mu.push(`<div class="wi"><i class="${ic}" style="opacity:.35">${ICON[ic]}</i><div><b>${lab}: aaj muhurat nahi</b><span>${why ? why + ' ki wajah se' : 'Nakshatra / tithi shubh nahi'}</span></div></div>`); }
+  }
+  $('mday').innerHTML = mu.join('') + '<p class="note" style="padding:0;margin:4px 0 0">Ye Panchang Shuddhi hai. Final muhurat pandit ji se kundli aur lagna milaa kar hi tay karein.</p>';
+  $('warncard').hidden = !w.length;
+  chog(x);
+}
+
+function chog(x) {
+  const now = Date.now();
+  for (const b of $('seg').children) b.setAttribute('aria-pressed', b.dataset.t === tab);
+  $('chog').innerHTML = x.chog.filter(c => c.night === (tab === 'night')).map(c => {
+    const on = now >= c.s && now < c.e;
+    return `<div class="ch${on ? ' now' : ''}"><span class="dot ${CLS[c.n]}"></span><span><span class="nm">${c.n}</span><br><span class="q">${MEAN[c.n]}</span></span><span class="tm">${P.fmt(c.s)} – ${P.fmt(c.e)}${on ? '<span class="now-tag">Abhi chal raha</span>' : ''}</span></div>`;
+  }).join('');
+}
+
+let moved = false;
+$('grid').addEventListener('click', ev => { if (moved) return; const b = ev.target.closest('button.c'); if (!b) return; sel = +b.dataset.d; render(); if (innerWidth < 900) $('hero').scrollIntoView({behavior: 'smooth', block: 'center'}); });
+$('seg').addEventListener('click', ev => { const b = ev.target.closest('[data-t]'); if (!b) return; tab = b.dataset.t; chog(P.detail(Y, M, sel)); });
+const step = k => { M += k; if (M < 0) { M = 11; Y--; } if (M > 11) { M = 0; Y++; } sel = (Y === TODAY[0] && M === TODAY[1]) ? TODAY[2] : 1; render(); };
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const G = $('grid');
+let busy = false;
+function slide(k) {
+  if (busy) return;
+  if (reduce) { step(k); return; }
+  busy = true;
+  G.style.transition = 'transform .22s ease-in, opacity .22s';
+  G.style.transform = `translateX(${-k * 100}%)`; G.style.opacity = '0';
+  setTimeout(() => {
+    step(k);
+    G.style.transition = 'none'; G.style.transform = `translateX(${k * 100}%)`;
+    G.offsetWidth;
+    G.style.transition = 'transform .26s cubic-bezier(.2,.8,.2,1), opacity .26s';
+    G.style.transform = 'translateX(0)'; G.style.opacity = '1';
+    setTimeout(() => { busy = false; }, 270);
+  }, 220);
+}
+let sx = 0, sy = 0, dx = 0, track = false, horiz = null;
+const card = G.parentElement;
+card.addEventListener('pointerdown', e => { if (busy) return; track = true; horiz = null; moved = false; sx = e.clientX; sy = e.clientY; dx = 0; G.style.transition = 'none'; });
+card.addEventListener('pointermove', e => {
+  if (!track) return;
+  dx = e.clientX - sx; const dy = e.clientY - sy;
+  if (horiz === null && (Math.abs(dx) > 8 || Math.abs(dy) > 8)) horiz = Math.abs(dx) > Math.abs(dy);
+  if (horiz) { moved = true; G.style.transform = `translateX(${dx}px)`; G.style.opacity = String(1 - Math.min(Math.abs(dx) / 600, .4)); }
+});
+const end = () => {
+  if (!track) return; track = false;
+  if (horiz && Math.abs(dx) > 50) slide(dx < 0 ? 1 : -1);
+  else if (horiz) { G.style.transition = 'transform .2s ease, opacity .2s'; G.style.transform = 'translateX(0)'; G.style.opacity = '1'; }
+  setTimeout(() => { moved = false; }, 50);
+};
+card.addEventListener('pointerup', end); card.addEventListener('pointercancel', end); card.addEventListener('pointerleave', end);
+const home = () => { [Y, M] = TODAY; sel = TODAY[2]; render(); scrollTo({top: 0, behavior: 'smooth'}); };
+$('today').onclick = home;
+function useLoc(l) { LOCN = l; store.set('pc-loc', l); P.setLoc(l); render(); drawSheet(); }
+window.onNativeLoc = (la, lo) => { la = +la.toFixed(4); lo = +lo.toFixed(4); gpsMsg = 'Abhi: ' + near(la, lo); if (MODE === 'auto') useLoc({name: near(la, lo), lat: la, lon: lo}); else drawSheet(); };
+window.onNativeLocErr = why => { gpsMsg = why === 'permission' ? 'Location ki permission nahi mili — neeche se shahar chunein' : 'Phone ki location band hai — chalu karein ya shahar chunein'; drawSheet(); };
+window.onBack = () => { if (!$('sheet').hidden) { openS(false); return true; } return false; };
+function gps() {
+  if (window.AndroidLoc) { gpsMsg = 'Location dhundh rahe hain…'; drawSheet(); window.AndroidLoc.request(); return; }
+  if (!navigator.geolocation) { gpsMsg = 'Is device par location nahi milti — shahar chunein'; drawSheet(); return; }
+  gpsMsg = 'Location dhundh rahe hain…'; drawSheet();
+  try {
+    navigator.geolocation.getCurrentPosition(p => { const la = +p.coords.latitude.toFixed(4), lo = +p.coords.longitude.toFixed(4); gpsMsg = 'Abhi: ' + near(la, lo); if (MODE === 'auto') useLoc({name: near(la, lo), lat: la, lon: lo}); else drawSheet(); },
+      () => { gpsMsg = 'Location ki permission nahi mili — neeche se shahar chunein'; drawSheet(); }, {timeout: 10000, maximumAge: 36e5});
+  } catch (_) { gpsMsg = 'Location nahi mili — shahar chunein'; drawSheet(); }
+}
+function drawSheet() {
+  $('auto').classList.toggle('on', MODE === 'auto');
+  $('autoinfo').textContent = gpsMsg;
+  const q = $('q').value.trim().toLowerCase();
+  $('clist').innerHTML = CL.filter(c => !q || c.name.toLowerCase().includes(q)).map(c => `<button class="opt${MODE === 'manual' && LOCN.name === c.name ? ' on' : ''}" data-n="${c.name}"><span>${c.name}</span><i class="tick"></i></button>`).join('') || '<div class="none">Ye shahar list mein nahi hai</div>';
+}
+const openS = v => { $('sheet').hidden = $('shade').hidden = !v; if (v) drawSheet(); };
+$('gear').onclick = () => openS(true); $('close').onclick = () => openS(false); $('shade').onclick = () => openS(false);
+$('auto').onclick = () => { MODE = 'auto'; store.set('pc-mode', MODE); gps(); };
+$('q').addEventListener('input', drawSheet);
+$('clist').addEventListener('click', ev => { const b = ev.target.closest('[data-n]'); if (!b) return; MODE = 'manual'; store.set('pc-mode', MODE); useLoc(CL.find(c => c.name === b.dataset.n)); });
+addEventListener('keydown', ev => { if (ev.key === 'Escape') openS(false); });
+if (MODE === 'auto') gps();
+$('mmon').addEventListener('click', ev => { const b = ev.target.closest('[data-d]'); if (!b) return; sel = +b.dataset.d; render(); $('hero').scrollIntoView({behavior: 'smooth', block: 'center'}); });
+addEventListener('keydown', ev => { if (ev.key === 'ArrowLeft') slide(-1); if (ev.key === 'ArrowRight') slide(1); });
+try { render(); } catch (err) { $('mo').textContent = 'Calculation error: ' + err.message; }
+}
+</script>
+</body>
+</html>
