@@ -4,11 +4,13 @@ import android.Manifest;
 import android.app.Activity;
 import android.content.Context;
 import android.content.pm.PackageManager;
+import android.content.res.Configuration;
 import android.location.Location;
 import android.location.LocationListener;
 import android.location.LocationManager;
 import android.os.Bundle;
 import android.os.Looper;
+import android.view.View;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
@@ -24,6 +26,7 @@ public class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
         web = new WebView(this);
         setContentView(web);
+        applyBars(isSystemNight());
 
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
@@ -41,6 +44,38 @@ public class MainActivity extends Activity {
         public void request() {
             runOnUiThread(MainActivity.this::startLocation);
         }
+
+        @JavascriptInterface
+        public boolean isNight() {
+            return isSystemNight();
+        }
+
+        @JavascriptInterface
+        public void setBars(boolean dark) {
+            runOnUiThread(() -> applyBars(dark));
+        }
+    }
+
+    private boolean isSystemNight() {
+        return (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
+                == Configuration.UI_MODE_NIGHT_YES;
+    }
+
+    private void applyBars(boolean dark) {
+        int bg = dark ? 0xFF000000 : 0xFFEFEFF1;
+        getWindow().setStatusBarColor(bg);
+        getWindow().setNavigationBarColor(bg);
+        web.setBackgroundColor(bg);
+        View decor = getWindow().getDecorView();
+        int flags = decor.getSystemUiVisibility();
+        int light = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+        decor.setSystemUiVisibility(dark ? (flags & ~light) : (flags | light));
+    }
+
+    @Override
+    public void onConfigurationChanged(Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        if (web != null) web.evaluateJavascript("window.onSysTheme && onSysTheme()", null);
     }
 
     private boolean hasPermission() {

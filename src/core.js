@@ -224,9 +224,11 @@ const P = (() => {
       const good = NAKS[type].includes(nakIdx(mid)) && !BADT[type].includes(tithiIdx(mid)) && !vishti;
       if (!good) continue;
       const L = ok[ok.length - 1];
-      if (L && Math.abs(+L.e - a) < 6e4) L.e = new Date(b); else ok.push({ s: new Date(a), e: new Date(b), nak: NAK[nakIdx(mid)], ti: tithiName(tithiIdx(mid)), pk: tithiIdx(mid) < 15 ? 'Shukla' : 'Krishna' });
+      const nk = NAK[nakIdx(mid)], tt = (tithiIdx(mid) < 15 ? 'Shukla ' : 'Krishna ') + tithiName(tithiIdx(mid));
+      if (L && Math.abs(+L.e - a) < 6e4) { L.e = new Date(b); if (!L.naks.includes(nk)) L.naks.push(nk); if (!L.tis.includes(tt)) L.tis.push(tt); }
+      else ok.push({ s: new Date(a), e: new Date(b), naks: [nk], tis: [tt] });
     }
-    return ok.filter(x => x.e - x.s >= 20 * 6e4);
+    return ok.filter(x => x.e - x.s >= 20 * 6e4).map(x => ({ ...x, nak: x.naks.join(', '), ti: x.tis.join(', ') }));
   }
 
   const fmt = dt => { const t = new Date(+dt + TZ * 6e4); let h = t.getUTCHours(), mi = t.getUTCMinutes(); const ap = h >= 12 ? 'PM' : 'AM'; h = h % 12 || 12; return h + ':' + String(mi).padStart(2, '0') + ' ' + ap; };

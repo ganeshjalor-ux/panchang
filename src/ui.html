@@ -149,6 +149,8 @@ h2{font:600 19px/1.2 Outfit,sans-serif;margin:0 0 12px}
 <div class="shade" id="shade" hidden></div>
 <section class="sheet" id="sheet" hidden aria-label="Settings">
   <div class="sh-top"><h2 style="margin:0">Settings</h2><button class="round" id="close" aria-label="Band karein">✕</button></div>
+  <div class="sh-lab">Theme</div>
+  <div class="seg" id="theme"><button data-th="auto">Phone jaisa</button><button data-th="light">Light</button><button data-th="dark">Dark</button></div>
   <div class="sh-lab">Location</div>
   <button class="opt" id="auto"><span><b>Automatic (GPS)</b><small id="autoinfo">Phone ki location se</small></span><i class="tick"></i></button>
   <div class="sh-lab">Ya shahar chunein</div>
@@ -177,6 +179,7 @@ const TODAY = ist();
 const CL = [['Jalore',25.3445,72.6156],['Jodhpur',26.2389,73.0243],['Barmer',25.7521,71.3967],['Pali',25.7711,73.3234],['Sirohi',24.8852,72.8625],['Bhinmal',25.0027,72.2681],['Sanchore',24.7553,71.7722],['Balotra',25.8325,72.2400],['Jaipur',26.9124,75.7873],['Udaipur',24.5854,73.7125],['Bikaner',28.0229,73.3119],['Ajmer',26.4499,74.6399],['Ahmedabad',23.0225,72.5714],['Surat',21.1702,72.8311],['Mumbai',19.0760,72.8777],['Pune',18.5204,73.8567],['Delhi',28.6139,77.2090],['Bengaluru',12.9716,77.5946],['Chennai',13.0827,80.2707],['Hyderabad',17.3850,78.4867],['Kolkata',22.5726,88.3639],['Vijayawada',16.5062,80.6480],['Anakapalle',17.6913,83.0039],['Visakhapatnam',17.6868,83.2185],['Guntur',16.3067,80.4365],['Rajahmundry',17.0005,81.8040],['Kakinada',16.9891,82.2475],['Nellore',14.4426,79.9865],['Tirupati',13.6288,79.4192],['Kurnool',15.8281,78.0373]].map(([n, la, lo]) => ({name: n, lat: la, lon: lo}));
 const near = (la, lo) => { let b = null, bd = 1e9; for (const c of CL) { const d = (c.lat - la) ** 2 + ((c.lon - lo) * Math.cos(la * Math.PI / 180)) ** 2; if (d < bd) { bd = d; b = c; } } return Math.sqrt(bd) * 111 < 40 ? b.name : 'Aapki location'; };
 const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (_) { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} } };
+let THEME = store.get('pc-theme') || 'auto', THEMESET = false;
 let MODE = store.get('pc-mode') || 'auto', LOCN = store.get('pc-loc') || CL[0], gpsMsg = 'Phone ki location se';
 P.setLoc(LOCN);
 let [Y, M, D] = TODAY, sel = D, tab = 'day', MD = null;
@@ -276,7 +279,7 @@ function detail() {
   const r = MD.days[sel - 1], mu = [];
   for (const [k, key, ic, lab] of [['vivah', 'viv', 'w', 'Vivah'], ['griha', 'gri', 'h', 'Griha Pravesh']]) {
     const list = r[key];
-    if (list.length) mu.push(`<div class="wi"><i class="${ic}">${ICON[ic]}</i><div><b>${lab} muhurat</b><span>${list.map(x => `${tm(x.s)} – ${tm(x.e)}<br>${x.nak} · ${x.pk} ${x.ti}`).join('<br>')}</span></div></div>`);
+    if (list.length) mu.push(`<div class="wi"><i class="${ic}">${ICON[ic]}</i><div><b>${lab} muhurat</b><span>${list.map(x => (x.e - x.s > 23.5 * 36e5 ? `<b style="display:inline;color:var(--good)">Poora din</b> — suryoday ${tm(x.s)} se agle suryoday ${tm(x.e)} tak` : `${tm(x.s)} se ${tm(x.e)} tak`) + `<br>${x.nak} · ${x.ti}`).join('<br><br>')}</span></div></div>`);
     else { const why = P.dayBlock(r, k); mu.push(`<div class="wi"><i class="${ic}" style="opacity:.35">${ICON[ic]}</i><div><b>${lab}: aaj muhurat nahi</b><span>${why ? why + ' ki wajah se' : 'Nakshatra / tithi shubh nahi'}</span></div></div>`); }
   }
   $('mday').innerHTML = mu.join('') + '<p class="note" style="padding:0;margin:4px 0 0">Ye Panchang Shuddhi hai. Final muhurat pandit ji se kundli aur lagna milaa kar hi tay karein.</p>';
@@ -346,6 +349,17 @@ function gps() {
       () => { gpsMsg = 'Location ki permission nahi mili — neeche se shahar chunein'; drawSheet(); }, {timeout: 10000, maximumAge: 36e5});
   } catch (_) { gpsMsg = 'Location nahi mili — shahar chunein'; drawSheet(); }
 }
+function applyTheme() {
+  const sys = window.AndroidLoc && AndroidLoc.isNight ? AndroidLoc.isNight() : matchMedia('(prefers-color-scheme: dark)').matches;
+  if (THEME === 'auto' && !window.AndroidLoc) { if (THEMESET) { delete document.documentElement.dataset.theme; THEMESET = false; } }
+  else { document.documentElement.dataset.theme = (THEME === 'dark' || (THEME === 'auto' && sys)) ? 'dark' : 'light'; THEMESET = true; }
+  const dark = document.documentElement.dataset.theme === 'dark' || (!document.documentElement.dataset.theme && sys);
+  if (window.AndroidLoc && AndroidLoc.setBars) AndroidLoc.setBars(dark);
+  for (const b of $('theme').children) b.setAttribute('aria-pressed', b.dataset.th === THEME);
+}
+window.onSysTheme = applyTheme;
+try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme); } catch (_) {}
+$('theme').addEventListener('click', ev => { const b = ev.target.closest('[data-th]'); if (!b) return; THEME = b.dataset.th; store.set('pc-theme', THEME); applyTheme(); });
 function drawSheet() {
   $('auto').classList.toggle('on', MODE === 'auto');
   $('autoinfo').textContent = gpsMsg;
@@ -358,6 +372,7 @@ $('auto').onclick = () => { MODE = 'auto'; store.set('pc-mode', MODE); gps(); };
 $('q').addEventListener('input', drawSheet);
 $('clist').addEventListener('click', ev => { const b = ev.target.closest('[data-n]'); if (!b) return; MODE = 'manual'; store.set('pc-mode', MODE); useLoc(CL.find(c => c.name === b.dataset.n)); });
 addEventListener('keydown', ev => { if (ev.key === 'Escape') openS(false); });
+applyTheme();
 if (MODE === 'auto') gps();
 $('mmon').addEventListener('click', ev => { const b = ev.target.closest('[data-d]'); if (!b) return; sel = +b.dataset.d; render(); $('hero').scrollIntoView({behavior: 'smooth', block: 'center'}); });
 addEventListener('keydown', ev => { if (ev.key === 'ArrowLeft') slide(-1); if (ev.key === 'ArrowRight') slide(1); });
