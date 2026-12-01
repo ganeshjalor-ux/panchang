@@ -19,6 +19,12 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: Join web files into the app (src -> assets/index.html)
+        run: python3 tools/build.py
+
+      - name: Accuracy test (2026 vs Drik Panchang)
+        run: node tests/verify-2026.js
+
       - name: Build debug APK
         run: |
           chmod +x gradlew

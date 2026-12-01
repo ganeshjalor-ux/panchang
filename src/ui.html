@@ -36,8 +36,6 @@ button:focus-visible{outline:3px solid var(--ek);outline-offset:2px}
 .wk{margin-top:22px;font-size:14px;font-weight:500}
 .wk span:last-child{color:var(--red)}
 .gridcard{padding:16px 10px 12px;overflow:hidden;touch-action:pan-y;user-select:none;-webkit-user-select:none}
-#grid{will-change:transform}
-.hint{text-align:center;font-size:12px;color:var(--mute);margin-top:6px}
 .c{border:0;background:none;color:inherit;font:inherit;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;padding:9px 0 8px;border-radius:999px;margin:2px 3px;min-height:76px}
 .c .n{font-size:19px;font-weight:500;line-height:1.1}
 .c .t{font-size:10.5px;color:var(--mute);line-height:1.1;white-space:nowrap;display:flex;align-items:center;gap:3px}
@@ -305,7 +303,13 @@ function chog(x) {
 }
 
 let moved = false;
-$('grid').addEventListener('click', ev => { if (moved) return; const b = ev.target.closest('button.c'); if (!b) return; sel = +b.dataset.d; render(); if (innerWidth < 900) $('hero').scrollIntoView({behavior: 'smooth', block: 'center'}); });
+function pick(d) {
+  sel = d;
+  for (const b of $('grid').querySelectorAll('button.c')) b.classList.toggle('sel', +b.dataset.d === d);
+  for (const b of $('mmon').querySelectorAll('[data-d]')) b.classList.toggle('on', +b.dataset.d === d);
+  detail();
+}
+$('grid').addEventListener('click', ev => { if (moved) return; const b = ev.target.closest('button.c'); if (!b) return; pick(+b.dataset.d); if (innerWidth < 900) $('hero').scrollIntoView({behavior: 'smooth', block: 'center'}); });
 $('seg').addEventListener('click', ev => { const b = ev.target.closest('[data-t]'); if (!b) return; tab = b.dataset.t; chog(P.detail(Y, M, sel)); });
 const step = k => { M += k; if (M < 0) { M = 11; Y--; } if (M > 11) { M = 0; Y++; } sel = (Y === TODAY[0] && M === TODAY[1]) ? TODAY[2] : 1; render(); };
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -382,7 +386,7 @@ $('clist').addEventListener('click', ev => { const b = ev.target.closest('[data-
 addEventListener('keydown', ev => { if (ev.key === 'Escape') openS(false); });
 applyTheme();
 if (MODE === 'auto') gps();
-$('mmon').addEventListener('click', ev => { const b = ev.target.closest('[data-d]'); if (!b) return; sel = +b.dataset.d; render(); $('hero').scrollIntoView({behavior: 'smooth', block: 'center'}); });
+$('mmon').addEventListener('click', ev => { const b = ev.target.closest('[data-d]'); if (!b) return; pick(+b.dataset.d); $('hero').scrollIntoView({behavior: 'smooth', block: 'center'}); });
 addEventListener('keydown', ev => { if (ev.key === 'ArrowLeft') slide(-1); if (ev.key === 'ArrowRight') slide(1); });
 try { render(); } catch (err) { $('mo').textContent = 'Calculation error: ' + err.message; }
 }

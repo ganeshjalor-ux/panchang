@@ -72,6 +72,25 @@ public class MainActivity extends Activity {
         decor.setSystemUiVisibility(dark ? (flags & ~light) : (flags | light));
     }
 
+    // Battery: stop all page work while the app is in the background.
+    @Override
+    protected void onPause() {
+        super.onPause();
+        if (web != null) { web.onPause(); web.pauseTimers(); }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (web != null) { web.resumeTimers(); web.onResume(); }
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (web != null) { web.destroy(); web = null; }
+        super.onDestroy();
+    }
+
     @Override
     public void onConfigurationChanged(Configuration newConfig) {
         super.onConfigurationChanged(newConfig);

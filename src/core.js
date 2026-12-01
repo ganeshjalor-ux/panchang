@@ -1,9 +1,9 @@
 // Panchang core — needs global `Astronomy` (astronomy-engine)
 const P = (() => {
-  const A = (typeof Astronomy !== 'undefined') ? Astronomy : require('astronomy-engine');
+  const A = (typeof Astronomy !== 'undefined') ? Astronomy : require('../vendor/astronomy.js');
   const CITIES = { jalore: { name: 'Jalore', lat: 25.3445, lon: 72.6156, h: 180 }, vijayawada: { name: 'Vijayawada', lat: 16.5062, lon: 80.6480, h: 20 }, anakapalle: { name: 'Anakapalle', lat: 17.6913, lon: 83.0039, h: 30 } };
   let LOC = CITIES.jalore, OBS = new A.Observer(LOC.lat, LOC.lon, LOC.h);
-  function setLoc(k) { LOC = typeof k === 'object' ? { name: k.name || 'Aapki location', lat: k.lat, lon: k.lon, h: k.h || 0 } : (CITIES[k] || CITIES.jalore); OBS = new A.Observer(LOC.lat, LOC.lon, LOC.h); cache.clear(); }
+  function setLoc(k) { LOC = typeof k === 'object' ? { name: k.name || 'Aapki location', lat: k.lat, lon: k.lon, h: k.h || 0 } : (CITIES[k] || CITIES.jalore); OBS = new A.Observer(LOC.lat, LOC.lon, LOC.h); cache.clear(); mcache.clear(); dcache.clear(); }
   const TZ = 330; // IST minutes
   const norm = x => ((x % 360) + 360) % 360;
 
@@ -41,7 +41,7 @@ const P = (() => {
   const istMidnight = (y, m, d) => new Date(Date.UTC(y, m, d) - TZ * 6e4);
   const rise = (d0, dir) => A.SearchRiseSet(A.Body.Sun, OBS, dir, d0, 1).date;
 
-  const cache = new Map();
+  const cache = new Map(), mcache = new Map(), dcache = new Map();   // day / month / detail results (cleared on location change)
   function day(y, m, d) {
     const key = y + '-' + m + '-' + d;
     if (cache.has(key)) return cache.get(key);
@@ -65,6 +65,10 @@ const P = (() => {
   }
 
   function detail(y, m, d) {
+    const dk = y + '-' + m + '-' + d; if (dcache.has(dk)) return dcache.get(dk);
+    const out = detailCalc(y, m, d); dcache.set(dk, out); return out;
+  }
+  function detailCalc(y, m, d) {
     const r = day(y, m, d), sr = r.sr;
     const tEnd = endOf(tithiIdx, sr), nEnd = endOf(nakIdx, sr), yEnd = endOf(yogaIdx, sr), kEnd = endOf(karIdx, sr);
     const ti = r.ti, paksha = ti < 15 ? 'Shukla' : 'Krishna';
@@ -102,6 +106,10 @@ const P = (() => {
   ];
 
   function month(y, m) {
+    const mk = y + '-' + m; if (mcache.has(mk)) return mcache.get(mk);
+    const out = monthCalc(y, m); mcache.set(mk, out); return out;
+  }
+  function monthCalc(y, m) {
     const n = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
     const days = [];
     for (let d = 1; d <= n; d++) days.push(day(y, m, d));
