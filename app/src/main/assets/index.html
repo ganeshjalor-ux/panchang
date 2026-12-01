@@ -74,6 +74,7 @@ h2{font:600 19px/1.2 Outfit,sans-serif;margin:0 0 12px}
 .seg{display:flex;background:var(--soft);border-radius:999px;padding:4px;margin-bottom:8px}
 .seg button{flex:1;border:0;background:none;font:500 15px Outfit,sans-serif;color:var(--mute);min-height:40px;border-radius:999px;cursor:pointer}
 .seg button[aria-pressed=true]{background:var(--card);color:var(--ink);box-shadow:0 1px 4px rgba(0,0,0,.12)}
+.chinfo{font-size:14px;color:var(--mute);margin:2px 4px 6px}.ch .tm small{display:block;font-size:12px;color:var(--mute)}
 .ch{display:flex;align-items:center;gap:12px;padding:11px 4px;border-bottom:1px solid var(--line)}
 .ch:last-child{border-bottom:0}
 .ch .dot{width:10px;height:10px;border-radius:50%;flex:none}
@@ -137,8 +138,9 @@ h2{font:600 19px/1.2 Outfit,sans-serif;margin:0 0 12px}
     <section class="card"><h2>Is mahine ke muhurat</h2><div id="mmon"></div></section>
     <section class="card" id="warncard"><h2>Dhyan rakhein</h2><div class="warn" id="warn"></div></section>
     <section class="card">
-      <h2>Choghadiya</h2>
+      <h2 id="chh">Choghadiya</h2>
       <div class="seg" id="seg"><button data-t="day" aria-pressed="true">Din</button><button data-t="night" aria-pressed="false">Raat</button></div>
+      <div class="chinfo" id="chinfo"></div>
       <div id="chog"></div>
     </section>
     <section class="card"><h2>Is mahine</h2><ul class="list" id="flist"></ul></section>
@@ -785,10 +787,16 @@ function detail() {
 
 function chog(x) {
   const now = Date.now();
+  const dn = d => { const t = new Date(+d + 330 * 6e4); return t.getUTCDate() + ' ' + MN[t.getUTCMonth()].slice(0, 3); };
+  const nd = new Date(+x.ss + 12 * 36e5);
+  $('chh').textContent = 'Choghadiya · ' + sel + ' ' + MN[M] + ', ' + x.vaar;
+  $('seg').children[0].textContent = 'Din · ' + dn(x.sr);
+  $('seg').children[1].textContent = 'Raat · ' + dn(x.ss) + '–' + dn(nd).split(' ')[0];
+  $('chinfo').textContent = tab === 'day' ? `${dn(x.sr)} ko suryoday ${P.fmt(x.sr)} se suryast ${P.fmt(x.ss)} tak` : `${dn(x.ss)} ki shaam ${P.fmt(x.ss)} se ${dn(x.nsr)} ki subah ${P.fmt(x.nsr)} tak`;
   for (const b of $('seg').children) b.setAttribute('aria-pressed', b.dataset.t === tab);
   $('chog').innerHTML = x.chog.filter(c => c.night === (tab === 'night')).map(c => {
     const on = now >= c.s && now < c.e;
-    return `<div class="ch${on ? ' now' : ''}"><span class="dot ${CLS[c.n]}"></span><span><span class="nm">${c.n}</span><br><span class="q">${MEAN[c.n]}</span></span><span class="tm">${P.fmt(c.s)} – ${P.fmt(c.e)}${on ? '<span class="now-tag">Abhi chal raha</span>' : ''}</span></div>`;
+    return `<div class="ch${on ? ' now' : ''}"><span class="dot ${CLS[c.n]}"></span><span><span class="nm">${c.n}</span><br><span class="q">${MEAN[c.n]}</span></span><span class="tm">${P.fmt(c.s)} – ${P.fmt(c.e)}${dn(c.s) !== dn(x.sr) || dn(c.e) !== dn(x.sr) ? `<small>${dn(c.s) === dn(c.e) ? dn(c.s) : dn(c.s) + ' → ' + dn(c.e)}</small>` : ''}${on ? '<span class="now-tag">Abhi chal raha</span>' : ''}</span></div>`;
   }).join('');
 }
 
