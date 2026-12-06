@@ -3,6 +3,7 @@ package com.aplite.panchang;
 import android.Manifest;
 import android.app.Activity;
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.location.Location;
@@ -45,6 +46,17 @@ public class MainActivity extends Activity {
             runOnUiThread(MainActivity.this::startLocation);
         }
 
+        // Settings (city, theme, auto/manual) saved in the phone, so they survive app restarts.
+        @JavascriptInterface
+        public String load(String key) {
+            return prefs().getString(key, null);
+        }
+
+        @JavascriptInterface
+        public void save(String key, String value) {
+            prefs().edit().putString(key, value).apply();
+        }
+
         @JavascriptInterface
         public boolean isNight() {
             return isSystemNight();
@@ -54,6 +66,10 @@ public class MainActivity extends Activity {
         public void setBars(boolean dark) {
             runOnUiThread(() -> applyBars(dark));
         }
+    }
+
+    private SharedPreferences prefs() {
+        return getSharedPreferences("panchang", MODE_PRIVATE);
     }
 
     private boolean isSystemNight() {

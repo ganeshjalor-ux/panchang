@@ -687,7 +687,12 @@ const ist = () => { const t = new Date(Date.now() + 330 * 6e4); return [t.getUTC
 const TODAY = ist();
 const CL = [['Jalore',25.3445,72.6156],['Jodhpur',26.2389,73.0243],['Barmer',25.7521,71.3967],['Pali',25.7711,73.3234],['Sirohi',24.8852,72.8625],['Bhinmal',25.0027,72.2681],['Sanchore',24.7553,71.7722],['Balotra',25.8325,72.2400],['Jaipur',26.9124,75.7873],['Udaipur',24.5854,73.7125],['Bikaner',28.0229,73.3119],['Ajmer',26.4499,74.6399],['Ahmedabad',23.0225,72.5714],['Surat',21.1702,72.8311],['Mumbai',19.0760,72.8777],['Pune',18.5204,73.8567],['Delhi',28.6139,77.2090],['Bengaluru',12.9716,77.5946],['Chennai',13.0827,80.2707],['Hyderabad',17.3850,78.4867],['Kolkata',22.5726,88.3639],['Vijayawada',16.5062,80.6480],['Anakapalle',17.6913,83.0039],['Visakhapatnam',17.6868,83.2185],['Guntur',16.3067,80.4365],['Rajahmundry',17.0005,81.8040],['Kakinada',16.9891,82.2475],['Nellore',14.4426,79.9865],['Tirupati',13.6288,79.4192],['Kurnool',15.8281,78.0373]].map(([n, la, lo]) => ({name: n, lat: la, lon: lo}));
 const near = (la, lo) => { let b = null, bd = 1e9; for (const c of CL) { const d = (c.lat - la) ** 2 + ((c.lon - lo) * Math.cos(la * Math.PI / 180)) ** 2; if (d < bd) { bd = d; b = c; } } return Math.sqrt(bd) * 111 < 40 ? b.name : 'Aapki location'; };
-const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (_) { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} } };
+// Settings: saved in the phone (Android app) or in the browser.
+const NATIVE = !!(window.AndroidLoc && AndroidLoc.save);
+const store = {
+  get(k) { try { return JSON.parse(NATIVE ? AndroidLoc.load(k) : localStorage.getItem(k)); } catch (_) { return null; } },
+  set(k, v) { try { NATIVE ? AndroidLoc.save(k, JSON.stringify(v)) : localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} }
+};
 let THEME = store.get('pc-theme') || 'auto', THEMESET = false;
 let MODE = store.get('pc-mode') || 'auto', LOCN = store.get('pc-loc') || CL[0], gpsMsg = 'Phone ki location se';
 P.setLoc(LOCN);
@@ -897,7 +902,7 @@ const openS = v => { $('sheet').hidden = $('shade').hidden = !v; if (v) drawShee
 $('gear').onclick = () => openS(true); $('locbar').onclick = () => openS(true); $('close').onclick = () => openS(false); $('shade').onclick = () => openS(false);
 $('auto').onclick = () => { MODE = 'auto'; store.set('pc-mode', MODE); gps(); };
 $('q').addEventListener('input', drawSheet);
-$('clist').addEventListener('click', ev => { const b = ev.target.closest('[data-n]'); if (!b) return; MODE = 'manual'; store.set('pc-mode', MODE); useLoc(CL.find(c => c.name === b.dataset.n)); });
+$('clist').addEventListener('click', ev => { const b = ev.target.closest('[data-n]'); if (!b) return; MODE = 'manual'; store.set('pc-mode', MODE); useLoc(CL.find(c => c.name === b.dataset.n)); openS(false); scrollTo({top: 0, behavior: 'smooth'}); });
 addEventListener('keydown', ev => { if (ev.key === 'Escape') openS(false); });
 applyTheme();
 if (MODE === 'auto') gps();
