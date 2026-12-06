@@ -102,6 +102,7 @@ h2{font:600 19px/1.2 Outfit,sans-serif;margin:0 0 12px}
 .opt .tick{width:22px;height:22px;border-radius:50%;border:2px solid var(--line);flex:none}
 .opt.on .tick{border:7px solid var(--selbg)}
 #q{width:100%;font:16px Outfit,sans-serif;padding:12px 16px;border-radius:16px;border:1px solid var(--line);background:var(--card);color:var(--ink);margin-bottom:8px}
+.locbar{display:flex;width:100%;margin-top:14px;border:0;text-align:left;background:light-dark(#fff4e5,#3a2a12);color:light-dark(#8a4b00,#ffcf8a);font:500 14px Outfit,sans-serif;border-radius:16px;padding:10px 14px;cursor:pointer;line-height:1.35}.locbar[hidden]{display:none}
 .note{font-size:12px;color:var(--mute);padding:0 12px}
 .bar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);width:min(440px,calc(100% - 20px));display:flex;align-items:center;justify-content:space-between;padding:10px;border-radius:999px;background:linear-gradient(100deg,light-dark(#b8cde8,#24324d),light-dark(#e9e3d0,#3d3626));box-shadow:0 8px 30px rgba(0,0,0,.15);z-index:5}
 .bar .round{background:rgba(255,255,255,.65);color:#222}
@@ -125,6 +126,7 @@ h2{font:600 19px/1.2 Outfit,sans-serif;margin:0 0 12px}
         </button>
         </div>
       </div>
+      <button class="locbar" id="locbar" hidden></button>
       <div class="wk"><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span></div>
     </section>
     <section class="card gridcard">
@@ -757,7 +759,7 @@ function detail() {
       <path d="M0 185 C70 160 130 178 200 166 S320 150 400 170 V200 H0Z" fill="var(--hill2)"/>
     </svg>
     <div class="tx">
-      <div class="lab">${isToday ? 'Aaj' : sel + ' ' + MN[M]} · ${x.vaar}</div>
+      <div class="lab">${isToday ? 'Aaj' : sel + ' ' + MN[M]} · ${x.vaar} · ${esc(P.LOC.name)}</div>
       <div class="big">${x.paksha} ${esc(x.tithi)}</div>
       <div class="till">${tm(x.tEnd)} tak</div>
       <div class="lit">Chand ${Math.round((1 - Math.cos(e * Math.PI / 180)) * 50)}% roshan</div>
@@ -855,18 +857,24 @@ const end = () => {
 card.addEventListener('pointerup', end); card.addEventListener('pointercancel', end); card.addEventListener('pointerleave', end);
 const home = () => { [Y, M] = TODAY; sel = TODAY[2]; render(); scrollTo({top: 0, behavior: 'smooth'}); };
 $('today').onclick = home;
-function useLoc(l) { LOCN = l; store.set('pc-loc', l); P.setLoc(l); render(); drawSheet(); }
+function locFail() {
+  if (MODE !== 'auto') return;
+  const b = $('locbar'); b.hidden = false;
+  b.textContent = `📍 Location nahi mili, isliye abhi ${LOCN.name} ka panchang dikh raha hai. Badalne ke liye yahan tap karein.`;
+}
+function useLoc(l) {
+  $('locbar').hidden = true; LOCN = l; store.set('pc-loc', l); P.setLoc(l); render(); drawSheet(); }
 window.onNativeLoc = (la, lo) => { la = +la.toFixed(4); lo = +lo.toFixed(4); gpsMsg = 'Abhi: ' + near(la, lo); if (MODE === 'auto') useLoc({name: near(la, lo), lat: la, lon: lo}); else drawSheet(); };
-window.onNativeLocErr = why => { gpsMsg = why === 'permission' ? 'Location ki permission nahi mili — neeche se shahar chunein' : 'Phone ki location band hai — chalu karein ya shahar chunein'; drawSheet(); };
+window.onNativeLocErr = why => { gpsMsg = why === 'permission' ? 'Location ki permission nahi mili — neeche se shahar chunein' : why === 'timeout' ? 'Location nahi mil paayi — dobara try karein ya shahar chunein' : 'Phone ki location band hai — chalu karein ya shahar chunein'; locFail(); drawSheet(); };
 window.onBack = () => { if (!$('sheet').hidden) { openS(false); return true; } return false; };
 function gps() {
   if (window.AndroidLoc) { gpsMsg = 'Location dhundh rahe hain…'; drawSheet(); window.AndroidLoc.request(); return; }
-  if (!navigator.geolocation) { gpsMsg = 'Is device par location nahi milti — shahar chunein'; drawSheet(); return; }
+  if (!navigator.geolocation) { gpsMsg = 'Is device par location nahi milti — shahar chunein'; locFail(); drawSheet(); return; }
   gpsMsg = 'Location dhundh rahe hain…'; drawSheet();
   try {
     navigator.geolocation.getCurrentPosition(p => { const la = +p.coords.latitude.toFixed(4), lo = +p.coords.longitude.toFixed(4); gpsMsg = 'Abhi: ' + near(la, lo); if (MODE === 'auto') useLoc({name: near(la, lo), lat: la, lon: lo}); else drawSheet(); },
-      () => { gpsMsg = 'Location ki permission nahi mili — neeche se shahar chunein'; drawSheet(); }, {timeout: 10000, maximumAge: 36e5});
-  } catch (_) { gpsMsg = 'Location nahi mili — shahar chunein'; drawSheet(); }
+      () => { gpsMsg = 'Location ki permission nahi mili — neeche se shahar chunein'; locFail(); drawSheet(); }, {timeout: 10000, maximumAge: 36e5});
+  } catch (_) { gpsMsg = 'Location nahi mili — shahar chunein'; locFail(); drawSheet(); }
 }
 function applyTheme() {
   const sys = window.AndroidLoc && AndroidLoc.isNight ? AndroidLoc.isNight() : matchMedia('(prefers-color-scheme: dark)').matches;
@@ -886,7 +894,7 @@ function drawSheet() {
   $('clist').innerHTML = CL.filter(c => !q || c.name.toLowerCase().includes(q)).map(c => `<button class="opt${MODE === 'manual' && LOCN.name === c.name ? ' on' : ''}" data-n="${c.name}"><span>${c.name}</span><i class="tick"></i></button>`).join('') || '<div class="none">Ye shahar list mein nahi hai</div>';
 }
 const openS = v => { $('sheet').hidden = $('shade').hidden = !v; if (v) drawSheet(); };
-$('gear').onclick = () => openS(true); $('close').onclick = () => openS(false); $('shade').onclick = () => openS(false);
+$('gear').onclick = () => openS(true); $('locbar').onclick = () => openS(true); $('close').onclick = () => openS(false); $('shade').onclick = () => openS(false);
 $('auto').onclick = () => { MODE = 'auto'; store.set('pc-mode', MODE); gps(); };
 $('q').addEventListener('input', drawSheet);
 $('clist').addEventListener('click', ev => { const b = ev.target.closest('[data-n]'); if (!b) return; MODE = 'manual'; store.set('pc-mode', MODE); useLoc(CL.find(c => c.name === b.dataset.n)); });

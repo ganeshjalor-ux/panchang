@@ -102,6 +102,8 @@ public class MainActivity extends Activity {
                 || checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED;
     }
 
+    private boolean locSent;
+
     private void startLocation() {
         if (!hasPermission()) {
             requestPermissions(new String[]{
@@ -110,38 +112,44 @@ public class MainActivity extends Activity {
             return;
         }
         try {
-            LocationManager lm = (LocationManager) getSystemService(Context.LOCATION_SERVICE);
+            final LocationManager lm = (LocationManager) getSystemService(Context.LOCATION_SERVICE);
             Location best = null;
             for (String p : lm.getProviders(true)) {
                 Location l = lm.getLastKnownLocation(p);
                 if (l != null && (best == null || l.getTime() > best.getTime())) best = l;
             }
+            // A fix from the last 6 hours is good enough for a city-level panchang.
             if (best != null && System.currentTimeMillis() - best.getTime() < 6L * 3600 * 1000) {
                 send(best);
                 return;
             }
-            String provider = lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER)
-                    ? LocationManager.NETWORK_PROVIDER
-                    : (lm.isProviderEnabled(LocationManager.GPS_PROVIDER) ? LocationManager.GPS_PROVIDER : null);
-            if (provider == null) {
+            final boolean net = lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER);
+            final boolean gps = lm.isProviderEnabled(LocationManager.GPS_PROVIDER);
+            if (!net && !gps) {
                 if (best != null) send(best); else error("off");
                 return;
             }
+            locSent = false;
             final Location fallback = best;
             final LocationListener listener = new LocationListener() {
                 @Override public void onLocationChanged(Location l) {
                     lm.removeUpdates(this);
-                    send(l);
+                    if (!locSent) { locSent = true; send(l); }
                 }
                 @Override public void onStatusChanged(String p, int st, Bundle b) { }
                 @Override public void onProviderEnabled(String p) { }
                 @Override public void onProviderDisabled(String p) { }
             };
-            lm.requestLocationUpdates(provider, 0, 0, listener, Looper.getMainLooper());
+            // Ask both; whichever answers first wins, then both stop.
+            if (net) lm.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 0, 0, listener, Looper.getMainLooper());
+            if (gps) lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 0, 0, listener, Looper.getMainLooper());
             web.postDelayed(() -> {
                 lm.removeUpdates(listener);
-                if (fallback != null) send(fallback);
-            }, 15000);
+                if (!locSent) {
+                    locSent = true;
+                    if (fallback != null) send(fallback); else error("timeout");
+                }
+            }, 30000);
         } catch (SecurityException e) {
             error("permission");
         } catch (Exception e) {
