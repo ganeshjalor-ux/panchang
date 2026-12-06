@@ -3,7 +3,7 @@ const P = (() => {
   const A = (typeof Astronomy !== 'undefined') ? Astronomy : require('../vendor/astronomy.js');
   const CITIES = { jalore: { name: 'Jalore', lat: 25.3445, lon: 72.6156, h: 180 }, vijayawada: { name: 'Vijayawada', lat: 16.5062, lon: 80.6480, h: 20 }, anakapalle: { name: 'Anakapalle', lat: 17.6913, lon: 83.0039, h: 30 } };
   let LOC = CITIES.jalore, OBS = new A.Observer(LOC.lat, LOC.lon, LOC.h);
-  function setLoc(k) { LOC = typeof k === 'object' ? { name: k.name || 'Aapki location', lat: k.lat, lon: k.lon, h: k.h || 0 } : (CITIES[k] || CITIES.jalore); OBS = new A.Observer(LOC.lat, LOC.lon, LOC.h); cache.clear(); mcache.clear(); dcache.clear(); }
+  function setLoc(k) { LOC = typeof k === 'object' ? { name: k.name || 'Aapki location', lat: k.lat, lon: k.lon, h: k.h || 0 } : (CITIES[k] || CITIES.jalore); OBS = new A.Observer(LOC.lat, LOC.lon, LOC.h); cache.clear(); mcache.clear(); dcache.clear(); ecache.clear(); }
   const TZ = 330; // IST minutes
   const norm = x => ((x % 360) + 360) % 360;
 
@@ -42,6 +42,19 @@ const P = (() => {
   const istMidnight = (y, m, d) => new Date(Date.UTC(y, m, d) - TZ * 6e4);
   const rise = (d0, dir) => A.SearchRiseSet(A.Body.Sun, OBS, dir, d0, 1).date;
 
+  // new moons are found once and kept in a sorted list (they do not depend on the city)
+  const NM = [];
+  function lunation(t) {
+    const find = () => { let i = 0; while (i + 1 < NM.length && NM[i + 1] <= t) i++; return i; };
+    let i = find();
+    // need two new moons around t that are really consecutive (less than 31 days apart)
+    if (!(NM.length > 1 && NM[i] <= t && t < NM[i + 1] && NM[i + 1] - NM[i] < 31 * 864e5)) {
+      let x = A.SearchMoonPhase(0, new A.AstroTime(new Date(+t - 40 * 864e5)), 45).date;
+      for (let k = 0; k < 4; k++) { if (!NM.some(n => Math.abs(n - x) < 864e5)) NM.push(x); x = A.SearchMoonPhase(0, new A.AstroTime(new Date(+x + 864e5)), 32).date; }
+      NM.sort((a, b) => a - b); i = find();
+    }
+    return [NM[i], NM[i + 1]];
+  }
   const cache = new Map(), mcache = new Map(), dcache = new Map();   // day / month / detail results (cleared on location change)
   function day(y, m, d) {
     const key = y + '-' + m + '-' + d;
@@ -51,11 +64,7 @@ const P = (() => {
     const ti = tithiIdx(sr);
     const r = { y, m, d, sr, ss, nsr, ti, wd: new Date(Date.UTC(y, m, d)).getUTCDay() };
     // lunar month (amanta) from new moons around sunrise
-    const nm0 = A.SearchMoonPhase(0, new A.AstroTime(new Date(+sr - 32 * 864e5)), 32);
-    let prev = nm0.date;
-    // ensure prev is the last new moon before sr
-    let nx = A.SearchMoonPhase(0, new A.AstroTime(new Date(+prev + 864e5)), 32).date;
-    while (nx < sr) { prev = nx; nx = A.SearchMoonPhase(0, new A.AstroTime(new Date(+prev + 864e5)), 32).date; }
+    const [prev, nx] = lunation(sr);
     const r0 = Math.floor(sunS(prev) / 30), r1 = Math.floor(sunS(nx) / 30);
     r.am = (r0 + 1) % 12; r.adhik = r0 === r1;
     r.pm = (ti >= 15 && !r.adhik) ? (r.am + 1) % 12 : r.am;   // purnimant month (an Adhik month keeps its own name in both halves)
@@ -187,7 +196,11 @@ const P = (() => {
   const flags = r => { if (r.fl) return r.fl; return r.fl = { vin: isVin(r.sr) || isVin(r.nsr) || isVin(new Date((+r.sr + +r.nsr) / 2)), pan: isPan(r.sr) || isPan(r.nsr) || isPan(new Date((+r.sr + +r.nsr) / 2)) }; };
 
   // ---- grahan ----
+  const ecache = new Map();
   function eclipses(y, m) {
+    const k = y * 12 + m; if (!ecache.has(k)) ecache.set(k, eclipsesCalc(y, m)); return ecache.get(k);
+  }
+  function eclipsesCalc(y, m) {
     const t0 = istMidnight(y, m, 1), t1 = istMidnight(y, m + 1, 1), out = [];
     let le = A.SearchLunarEclipse(new A.AstroTime(new Date(+t0 - 864e5)));
     while (le.peak.date < t1) {
