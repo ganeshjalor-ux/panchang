@@ -15,7 +15,8 @@ const P = (() => {
   const RASHI = ['Mesha','Vrishabha','Mithuna','Karka','Simha','Kanya','Tula','Vrishchika','Dhanu','Makara','Kumbha','Meena'];
   const VAAR = ['Ravivar','Somvar','Mangalvar','Budhvar','Guruvar','Shukravar','Shanivar'];
 
-  const ayan = d => 23.8531 + ((d - Date.UTC(2000, 0, 1, 12)) / 864e5 / 365.25) * (50.29 / 3600);
+  // Lahiri (Chitrapaksha) ayanamsa, matched to Swiss Ephemeris SIDM_LAHIRI: 23.857092° at J2000, 50.299"/year
+  const ayan = d => 23.857092 + ((d - Date.UTC(2000, 0, 1, 12)) / 864e5 / 365.25) * (50.299 / 3600);
   const sunT = d => A.SunPosition(d).elon;
   const moonT = d => A.EclipticGeoMoon(d).lon;
   const sunS = d => norm(sunT(d) - ayan(d));
@@ -57,7 +58,7 @@ const P = (() => {
     while (nx < sr) { prev = nx; nx = A.SearchMoonPhase(0, new A.AstroTime(new Date(+prev + 864e5)), 32).date; }
     const r0 = Math.floor(sunS(prev) / 30), r1 = Math.floor(sunS(nx) / 30);
     r.am = (r0 + 1) % 12; r.adhik = r0 === r1;
-    r.pm = ti >= 15 ? (r.am + 1) % 12 : r.am;                 // purnimant month
+    r.pm = (ti >= 15 && !r.adhik) ? (r.am + 1) % 12 : r.am;   // purnimant month (an Adhik month keeps its own name in both halves)
     r.vs = (m <= 4 && r.am >= 9) ? y + 56 : y + 57;
     if (r.am === 0 && m <= 1) r.vs = y + 56;
     r.rashiS = Math.floor(sunS(sr) / 30);
@@ -100,10 +101,10 @@ const P = (() => {
     [0, 0, 'Ugadi / Nav Samvat', 'rise'], [0, 8, 'Ram Navami', 'noon'], [0, 14, 'Hanuman Jayanti', 'rise'],
     [1, 2, 'Akshaya Tritiya', 'purv'], [4, 14, 'Raksha Bandhan', 'rise'], [4, 22, 'Krishna Janmashtami', 'mid'],
     [5, 3, 'Ganesh Chaturthi', 'noon'], [6, 0, 'Navratri aarambh', 'rise'], [6, 9, 'Dussehra', 'apr'],
-    [6, 27, 'Dhanteras', 'set'], [6, 29, 'Diwali (Lakshmi Puja)', 'set'], [7, 0, 'Govardhan Puja', 'rise'],
-    [7, 1, 'Bhai Dooj', 'rise'], [7, 14, 'Kartik Purnima', 'rise'], [10, 4, 'Vasant Panchami', 'rise'],
-    [10, 28, 'Maha Shivaratri', 'mid'], [11, 14, 'Holika Dahan', 'set'], [11, 15, 'Holi', 'rise'],
-  ];
+    [6, 27, 'Dhanteras', 'set'], [6, 29, 'Diwali (Lakshmi Puja)', 'set', 'second'], [7, 0, 'Govardhan Puja', 'mu1'],
+    [7, 1, 'Bhai Dooj', 'rise'], [7, 14, 'Kartik Purnima', 'rise'], [10, 4, 'Vasant Panchami', 'purv'],
+    [10, 28, 'Maha Shivaratri', 'mid'], [11, 14, 'Holika Dahan', 'set'],
+  ];   // Holi = day after Holika Dahan (handled below)
 
   function month(y, m) {
     const mk = y + '-' + m; if (mcache.has(mk)) return mcache.get(mk);
@@ -113,29 +114,51 @@ const P = (() => {
     const n = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
     const days = [];
     for (let d = 1; d <= n; d++) days.push(day(y, m, d));
-    // festivals: candidate days by tithi at chosen time
+    // festivals — look at a window a few days around the month so month-edge cases are decided once
     const fest = {};
     const add = (d, s, k) => { (fest[d] = fest[d] || []).push({ s, k }); };
-    const taken = new Set();
-    const at = (r, w) => { const L = r.ss - r.sr; return tithiIdx(w === 'rise' ? r.sr : w === 'set' ? r.ss : w === 'noon' ? new Date(+r.sr + L / 2) : w === 'apr' ? new Date(+r.sr + L * 0.7) : w === 'purv' ? new Date(+r.sr + L * 0.4) : new Date(+r.ss + (r.nsr - r.ss) / 2)); };
-    for (const r of days) {
-      const nx = r.d < n ? days[r.d] : day(m === 11 ? y + 1 : y, (m + 1) % 12, 1);
-      for (const [mo, ti, nm, when] of FEST) {
-        if (taken.has(nm)) continue;
-        const a = at(r, when), b = at(nx, when);
-        const skipped = a !== ti && b !== ti && ((ti - a + 30) % 30) < ((b - a + 30) % 30);
+    const dayN = (yy, mm, dd) => { const t = new Date(Date.UTC(yy, mm, dd)); return day(t.getUTCFullYear(), t.getUTCMonth(), t.getUTCDate()); };
+    const win = []; for (let d = -4; d <= n + 5; d++) win.push(dayN(y, m, d));
+    const inMonth = r => r.y === y && r.m === m;
+    const at = (r, w) => { const L = r.ss - r.sr; return tithiIdx(w === 'rise' ? r.sr : w === 'set' ? r.ss : w === 'noon' ? new Date(+r.sr + L / 2) : w === 'apr' ? new Date(+r.sr + L * 0.7) : w === 'purv' ? new Date(+r.sr + L * 0.4) : w === 'mu1' ? new Date(+r.sr + 48 * 6e4) : new Date(+r.ss + (r.nsr - r.ss) / 2)); };
+    const picked = {};
+    for (const [mo, ti, nm, when, rule] of FEST) {
+      const c = [];
+      for (let i = 0; i + 1 < win.length; i++) {
+        const r = win[i], nx = win[i + 1], a = at(r, when), b = at(nx, when);
+        const skipped = a !== ti && b !== ti && ((ti - a + 30) % 30) < ((b - a + 30) % 30);   // tithi never touched the check time (kshaya)
         if (a !== ti && !skipped) continue;
         const am = skipped ? nx.am : r.am, adh = skipped ? nx.adhik : r.adhik;
         if (am !== mo || adh) continue;
-        taken.add(nm); add(r.d, nm, 'f');
+        c.push({ i, direct: a === ti });
       }
-      if (r.ti === 10 || r.ti === 25) add(r.d, (r.ti === 10 ? 'Shukla' : 'Krishna') + ' Ekadashi', 'e');
+      if (!c.length) continue;
+      let pick = c[0];
+      // Diwali: Amavasya in pradosh on both days -> the second day (Dharmasindhu "dinadvaye pradoshavyaptau para")
+      // ...but only if on the second day it lasts at least 1 ghati (24 min) after sunset
+      if (rule === 'second' && c[1] && c[1].i === c[0].i + 1 && c[0].direct && c[1].direct
+          && tithiIdx(new Date(+win[c[1].i].ss + 24 * 6e4)) === ti) pick = c[1];
+      picked[nm] = pick.i;
+      if (inMonth(win[pick.i])) add(win[pick.i].d, nm, 'f');
     }
-    // sankranti (sun changes sidereal rashi) — mark Makar etc.
-    for (const r of days) {
-      const s0 = r.sr, s1 = r.nsr;
-      const ra = Math.floor(sunS(s0) / 30), rb = Math.floor(sunS(s1) / 30);
-      if (ra !== rb) add(r.d, rb === 9 ? 'Makar Sankranti' : RASHI[rb] + ' Sankranti', rb === 9 ? 'f' : 's');
+    // Holi: the day after Holika Dahan; moved one more day if a lunar eclipse is visible here that day (as in 2026)
+    if (picked['Holika Dahan'] !== undefined) {
+      let h = picked['Holika Dahan'] + 1;
+      const lunar = r => eclipses(r.y, r.m).some(g => g.type === 'Chandra' && g.vis && istDay(g.pk) === r.d);
+      if (win[h] && lunar(win[h])) h++;
+      if (win[h] && inMonth(win[h])) add(win[h].d, 'Holi', 'f');
+    }
+    for (const r of days) if (r.ti === 10 || r.ti === 25) add(r.d, (r.ti === 10 ? 'Shukla' : 'Krishna') + ' Ekadashi', 'e');
+    // sankranti: listed on the Hindu day (sunrise to sunrise) of the ingress.
+    // Makar Sankranti festival: if the ingress is after sunset, it is kept on the next day (punya kaal).
+    for (let i = 0; i + 1 < win.length; i++) {
+      const r = win[i], ra = Math.floor(sunS(r.sr) / 30), rb = Math.floor(sunS(r.nsr) / 30);
+      if (ra === rb) continue;
+      if (rb === 9) {
+        const T = endOf(d => Math.floor(sunS(d) / 30), r.sr, 30);
+        const f = T <= r.ss ? r : win[i + 1];
+        if (inMonth(f)) add(f.d, 'Makar Sankranti', 'f');
+      } else if (inMonth(r)) add(r.d, RASHI[rb] + ' Sankranti', 's');
     }
     const ecl = eclipses(y, m);
     for (const g of ecl) add(istDay(g.pk), g.type + ' Grahan' + (g.vis ? '' : ' (yahan nahi dikhega)'), 'g');

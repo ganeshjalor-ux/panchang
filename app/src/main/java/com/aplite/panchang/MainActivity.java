@@ -98,7 +98,10 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        if (web != null) { web.resumeTimers(); web.onResume(); }
+        if (web != null) {
+            web.resumeTimers(); web.onResume();
+            web.evaluateJavascript("window.onAppResume && onAppResume()", null);
+        }
     }
 
     @Override

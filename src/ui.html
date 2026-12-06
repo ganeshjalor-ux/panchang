@@ -176,8 +176,9 @@ const ICON = {
   h: '<svg viewBox="0 0 10 10"><path d="M1.5 5L5 2l3.5 3v3.3H6V6.4H4v1.9H1.5z" fill="#fff"/></svg>',
   p: '<svg viewBox="0 0 10 10"><text x="5" y="7.6" font-size="7.5" font-weight="700" text-anchor="middle" fill="#fff" font-family="Outfit,sans-serif">5</text></svg>',
 };
+const ist0 = () => { const [y, m, d] = ist(); return new Date(Date.UTC(y, m, d) - 330 * 6e4); };
 const ist = () => { const t = new Date(Date.now() + 330 * 6e4); return [t.getUTCFullYear(), t.getUTCMonth(), t.getUTCDate()]; };
-const TODAY = ist();
+let TODAY = ist();
 const CL = [['Jalore',25.3445,72.6156],['Jodhpur',26.2389,73.0243],['Barmer',25.7521,71.3967],['Pali',25.7711,73.3234],['Sirohi',24.8852,72.8625],['Bhinmal',25.0027,72.2681],['Sanchore',24.7553,71.7722],['Balotra',25.8325,72.2400],['Jaipur',26.9124,75.7873],['Udaipur',24.5854,73.7125],['Bikaner',28.0229,73.3119],['Ajmer',26.4499,74.6399],['Ahmedabad',23.0225,72.5714],['Surat',21.1702,72.8311],['Mumbai',19.0760,72.8777],['Pune',18.5204,73.8567],['Delhi',28.6139,77.2090],['Bengaluru',12.9716,77.5946],['Chennai',13.0827,80.2707],['Hyderabad',17.3850,78.4867],['Kolkata',22.5726,88.3639],['Vijayawada',16.5062,80.6480],['Anakapalle',17.6913,83.0039],['Visakhapatnam',17.6868,83.2185],['Guntur',16.3067,80.4365],['Rajahmundry',17.0005,81.8040],['Kakinada',16.9891,82.2475],['Nellore',14.4426,79.9865],['Tirupati',13.6288,79.4192],['Kurnool',15.8281,78.0373]].map(([n, la, lo]) => ({name: n, lat: la, lon: lo}));
 const near = (la, lo) => { let b = null, bd = 1e9; for (const c of CL) { const d = (c.lat - la) ** 2 + ((c.lon - lo) * Math.cos(la * Math.PI / 180)) ** 2; if (d < bd) { bd = d; b = c; } } return Math.sqrt(bd) * 111 < 40 ? b.name : 'Aapki location'; };
 // Settings: saved in the phone (Android app) or in the browser.
@@ -294,8 +295,24 @@ function detail() {
   chog(x);
 }
 
+// "Abhi chal raha": refresh when the app comes back, and once at the next Choghadiya change (no polling).
+let nowTimer = 0;
+function refreshNow() {
+  const t = ist(), wasToday = Y === TODAY[0] && M === TODAY[1] && sel === TODAY[2];
+  autoTab();
+  if (t.join() !== TODAY.join()) { TODAY = t; if (wasToday) { [Y, M] = TODAY; sel = TODAY[2]; } render(); }
+  else chog(P.detail(Y, M, sel));
+}
+function autoTab() {   // today after sunset -> show night Choghadiya
+  if (Y === TODAY[0] && M === TODAY[1] && sel === TODAY[2]) { const x = P.detail(Y, M, sel); tab = Date.now() >= +x.ss ? 'night' : 'day'; }
+}
+window.onAppResume = refreshNow;
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshNow(); });
 function chog(x) {
   const now = Date.now();
+  clearTimeout(nowTimer);
+  const nx = [...x.chog.map(c => +c.e), +ist0() + 864e5].filter(t => t > now).sort((a, b) => a - b)[0];
+  if (nx) nowTimer = setTimeout(refreshNow, Math.min(nx - now + 1000, 36e5));
   const dn = d => { const t = new Date(+d + 330 * 6e4); return t.getUTCDate() + ' ' + MN[t.getUTCMonth()].slice(0, 3); };
   const nd = new Date(+x.ss + 12 * 36e5);
   $('chh').textContent = 'Choghadiya · ' + sel + ' ' + MN[M] + ', ' + x.vaar;
@@ -401,7 +418,7 @@ applyTheme();
 if (MODE === 'auto') gps();
 $('mmon').addEventListener('click', ev => { const b = ev.target.closest('[data-d]'); if (!b) return; pick(+b.dataset.d); $('hero').scrollIntoView({behavior: 'smooth', block: 'center'}); });
 addEventListener('keydown', ev => { if (ev.key === 'ArrowLeft') slide(-1); if (ev.key === 'ArrowRight') slide(1); });
-try { render(); } catch (err) { $('mo').textContent = 'Calculation error: ' + err.message; }
+try { autoTab(); render(); } catch (err) { $('mo').textContent = 'Calculation error: ' + err.message; }
 }
 </script>
 </body>

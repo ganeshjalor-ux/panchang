@@ -22,8 +22,11 @@ jobs:
       - name: Join web files into the app (src -> assets/index.html)
         run: python3 tools/build.py
 
-      - name: Accuracy test (2026 vs Drik Panchang)
-        run: node tests/verify-2026.js
+      - name: Accuracy tests
+        run: |
+          node tests/verify-swisseph.js    # 2001 days x 2 cities + all eclipses vs Swiss Ephemeris
+          node tests/verify-2026.js        # every day of 2026 vs Drik Panchang
+          node tests/verify-festivals.js   # 2024-2026 festivals vs Drik Panchang
 
       - name: Build debug APK
         run: |
